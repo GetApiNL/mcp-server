@@ -121,3 +121,39 @@ describe('SpecLoader.fetchSpec / load', () => {
     expect(loader.getCache()).toBeNull();
   });
 });
+
+describe('SpecLoader.loadWithRetry', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('probeert opnieuw na een mislukte poging en cachet de spec', async () => {
+    const getSpy = jest
+      .spyOn(axios, 'get')
+      .mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }))
+      .mockResolvedValueOnce({
+        headers: { 'content-type': 'application/json' },
+        data: JSON.stringify(mockSpec)
+      } as any);
+
+    const loader = new SpecLoader('ga_test_12345678');
+    const ok = await loader.loadWithRetry(3, 1);
+
+    expect(ok).toBe(true);
+    expect(getSpy).toHaveBeenCalledTimes(2);
+    expect(loader.getCache()).not.toBeNull();
+  });
+
+  test('geeft false terug na het maximale aantal pogingen', async () => {
+    const getSpy = jest
+      .spyOn(axios, 'get')
+      .mockRejectedValue(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }));
+
+    const loader = new SpecLoader('ga_test_12345678');
+    const ok = await loader.loadWithRetry(3, 1);
+
+    expect(ok).toBe(false);
+    expect(getSpy).toHaveBeenCalledTimes(3);
+    expect(loader.getCache()).toBeNull();
+  });
+});

@@ -129,6 +129,29 @@ async function run() {
   });
   notify('notifications/initialized');
 
+  // Controleer eerst dat de server de verwachte tools aanbiedt. Als de API-spec
+  // bij het opstarten niet geladen kon worden, draait de server op de fallback-tool
+  // (getapi_ping). Dan is een "tool not found" bij de calls hieronder misleidend;
+  // deze check geeft de echte oorzaak.
+  const listed = await request('tools/list', {});
+  if (listed.error) {
+    throw new Error(`tools/list → JSON-RPC fout: ${JSON.stringify(listed.error)}`);
+  }
+  const toolNames = (listed.result?.tools ?? []).map((tool) => tool.name);
+  const requiredTools = [
+    'getapi_lookup_ip',
+    'getapi_lookup_postcode',
+    'getapi_validation_iban',
+    'getapi_lookup_dns_records',
+  ];
+  const missingTools = requiredTools.filter((name) => !toolNames.includes(name));
+  if (missingTools.length) {
+    throw new Error(
+      `verwachte tools ontbreken (${missingTools.join(', ')}); beschikbaar: ${toolNames.join(', ') || 'geen'}. ` +
+        'Waarschijnlijk is de API-spec niet geladen (zie server stderr).'
+    );
+  }
+
   const ip = await callTool('getapi_lookup_ip', { ip: '8.8.8.8' });
   check(ip.found === true, 'getapi_lookup_ip: found !== true');
   check(ip.ip === '8.8.8.8', 'getapi_lookup_ip: ip komt niet overeen');
