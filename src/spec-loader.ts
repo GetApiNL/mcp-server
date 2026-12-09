@@ -207,6 +207,27 @@ export class SpecLoader {
   refresh(): Promise<void> {
     return this.load();
   }
+
+  /**
+   * Probeert de spec meerdere keren te laden met oplopende wachttijd.
+   * Een tijdelijke time-out bij het opstarten zou anders de hele server
+   * tot het volgende refresh-interval (1 uur) op de fallback-tool laten draaien.
+   * Geeft true terug als er een spec in de cache staat.
+   */
+  async loadWithRetry(maxAttempts: number = 3, baseDelayMs: number = 1000): Promise<boolean> {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      await this.load();
+      if (this.cache) {
+        return true;
+      }
+      if (attempt < maxAttempts) {
+        const delayMs = baseDelayMs * 2 ** (attempt - 1);
+        console.error(`Spec laden mislukt (poging ${attempt}/${maxAttempts}), opnieuw over ${delayMs} ms.`);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+    return false;
+  }
   
   getCache(): any {
     return this.cache;

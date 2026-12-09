@@ -75,7 +75,7 @@ export async function main(): Promise<void> {
   };
 
   // Eerste poging: probeer spec te laden.
-  await specLoader.load();
+  await specLoader.loadWithRetry();
 
   const spec = specLoader.getCache();
   let defs: ToolDefinition[];
