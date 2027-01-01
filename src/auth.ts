@@ -10,7 +10,8 @@ export const fixedConfig = {
   baseUrl: 'https://api.getapi.nl',
   authHeader: 'X-Api-Key',
   refreshIntervalMs: 60 * 60 * 1000, // 1 uur
-  timeoutMs: 10 * 1000, // 10 seconden
+  timeoutMs: 35 * 1000, // 35 seconden: de API wacht zelf tot 30 seconden op EP-Online
+  specTimeoutMs: 10 * 1000, // 10 seconden
   maxResponseSize: 1 * 1024 * 1024, // 1 MB
   maxSpecSize: 5 * 1024 * 1024, // 5 MB
   x402ExcludedOperations: new Set<string>()

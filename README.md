@@ -1,6 +1,6 @@
 # GetApi MCP Server
 
-Eén endpoint met 33 tools voor Nederlandse overheids- en registerdata: KVK, BAG, WOZ, energielabel, kenteken, DSO, NDW en validatie.
+Eén endpoint met 36 tools voor Nederlandse overheids- en registerdata: KVK, BAG, WOZ, energielabel, ISDE, kenteken, DSO, NDW en validatie.
 
 De server draait hosted op `https://api.getapi.nl/mcp`. Installeren is niet nodig.
 
@@ -54,7 +54,10 @@ De lijst wordt gegenereerd uit de OpenAPI-specificatie van GetApi. Namespaces zi
 | `property.pandgegevens` | Pandgegevens, uitgebreid |
 | `property.pandgegevens.lite` | Pandgegevens, licht |
 | `property.woz.waarde` | WOZ-waarde |
-| `property.energy.label` | Geregistreerd energielabel |
+| `property.energy.label` | Geregistreerd energielabel, met `live` rechtstreeks uit EP-Online |
+| `property.energy.label.postcode` | Aantallen energielabels per postcodegebied of postcode |
+| `isde.meldcodes.search` | ISDE-producten zoeken op merk, type of meldcode |
+| `isde.meldcodes.detail` | Product en subsidiebedrag bij een ISDE-meldcode |
 | `lookup.postcode` | Postcode-lookup |
 
 ### Bedrijven
@@ -102,6 +105,8 @@ De lijst wordt gegenereerd uit de OpenAPI-specificatie van GetApi. Namespaces zi
 | `lookup.ip` | IP-locatie en ISP |
 | `scraping.email` | E-mailadressen uit HTML halen |
 
+Deze lijst volgt de OpenAPI-specificatie van 1 januari 2027. Nieuw daarin: ISDE-meldcodes, energielabels per postcode en de parameter `live` bij het energielabel. Zie de [CHANGELOG](CHANGELOG.md).
+
 De actuele lijst vraag je op met `tools/list`. Dat mag zonder sleutel.
 
 ## Documentatie
@@ -145,7 +150,8 @@ Deze staan vast in de server; alleen `API_KEY` is een omgevingsvariabele.
 | `baseUrl` | `https://api.getapi.nl` | Basis-URL voor API-verzoeken |
 | `authHeader` | `X-Api-Key` | Headernaam voor auth |
 | `refreshIntervalMs` | `3600000` | Interval voor de spec-check |
-| `timeoutMs` | `10000` | Request-timeout |
+| `timeoutMs` | `35000` | Timeout voor API-verzoeken; de API wacht zelf tot 30 seconden op EP-Online |
+| `specTimeoutMs` | `10000` | Timeout voor het ophalen van de specificatie |
 | `maxResponseSize` | `1048576` | Maximale responsgrootte |
 | `maxSpecSize` | `5242880` | Maximale specgrootte |
 | `x402ExcludedOperations` | leeg | Operation-IDs die geen tool worden |
@@ -158,7 +164,7 @@ Deze staan vast in de server; alleen `API_KEY` is een omgevingsvariabele.
 | `400` | Fout in parameters | Parameters tegen de `inputSchema` leggen |
 | `404` | Onbekend endpoint of verkeerde parameters | URL en parameters controleren |
 | `422` | Validatiefout | Parametertypes controleren |
-| `503` | API tijdelijk niet beschikbaar | Later opnieuw proberen |
+| `503` | API of bron (zoals EP-Online) tijdelijk niet beschikbaar | Later opnieuw proberen |
 | `TIMEOUT` | Request duurde te lang | Timeout verhogen |
 
 ## Ontwikkelen en testen

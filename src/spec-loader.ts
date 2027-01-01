@@ -23,7 +23,7 @@ export class SpecLoader {
   cache: any = null;
   lastCheck: number = 0;
   intervalId: NodeJS.Timeout | null = null;
-  timeoutMs: number = fixedConfig.timeoutMs;
+  timeoutMs: number = fixedConfig.specTimeoutMs;
   maxSpecSize: number = fixedConfig.maxSpecSize;
   
   constructor(apiKey: string, timeoutMs?: number) {
