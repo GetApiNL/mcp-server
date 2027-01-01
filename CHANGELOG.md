@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **API-spec bijgewerkt naar de stand van 1 januari 2027** (`getapi-spec.json`, 37 paden in plaats van 27). De server leest de spec live in, dus nieuwe tools verschijnen vanzelf; het bestand in deze repository is een momentopname.
+  - Nieuw in de API: `/v1/isde/meldcodes`, `/v1/isde/meldcodes/{meldcode}`, `/v1/property/energy-label/postcode/{zipcode}`, `/v1/ping` en de parameter `live` op `/v1/property/energy-label`. Het antwoord van het energielabel bevat nu `_meta` met `cached` en `disruption`.
+  - Ontbrak nog in de momentopname: KVK (3), WOZ-waarde en de NDW-detailendpoints (3).
+  - Vervallen: `/v1/rdw/vehicle-lite`.
+- De timeout voor API-verzoeken is 35 seconden in plaats van 10, omdat de API zelf tot 30 seconden op EP-Online kan wachten. Het ophalen van de spec houdt 10 seconden (`specTimeoutMs`).
+
 ## [0.1.0] - 2026-10-15
 
 ### Added
