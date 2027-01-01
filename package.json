@@ -37,6 +37,14 @@
   ],
   "author": "getapinl",
   "license": "MIT",
+  "homepage": "https://getapi.nl/mcp-server-integratie",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GetApiNL/mcp-server.git"
+  },
+  "bugs": {
+    "url": "https://github.com/GetApiNL/mcp-server/issues"
+  },
   "mcpName": "nl.getapi/mcp",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
