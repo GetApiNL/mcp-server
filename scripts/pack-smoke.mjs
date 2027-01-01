@@ -20,9 +20,11 @@ import { fileURLToPath } from 'node:url';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'getapi-mcp-pack-'));
 let tarball = null;
+let stderr = '';
 
 const fail = (msg) => {
   console.error('\n❌ PACKAGE SMOKE TEST FAILED: ' + msg);
+  if (stderr) console.error('Uitvoer van de server:\n' + stderr.slice(-2000));
   process.exit(1);
 };
 
@@ -50,6 +52,8 @@ try {
     env: { ...process.env, API_KEY: 'ga_test_1234567890' },
     stdio: ['pipe', 'pipe', 'pipe']
   });
+
+  child.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
 
   let stdout = '';
   let buffer = '';
@@ -82,7 +86,8 @@ try {
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
     });
 
-  await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } });
+  // De server laadt eerst de live spec: 3 pogingen van 10 s met 1 en 2 s ertussen, dus tot 33 s.
+  await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } }, 45000);
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
 
   const list = await rpc('tools/list', {});

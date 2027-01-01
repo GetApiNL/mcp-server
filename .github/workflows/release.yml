@@ -1,120 +1,123 @@
 name: Release
 
+# Publiceert het npm-pakket getapi-mcp bij een tag vX.Y.Z die bij package.json past.
+# Het MCP-register valt hier bewust buiten: server.json beschrijft de hosted server,
+# met een eigen versie en domeinauthenticatie voor nl.getapi.
 on:
   push:
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  check:
+    name: Tag, versie en changelog controleren
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Controleer dat de tag bij package.json past
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "v$version" = "$GITHUB_REF_NAME" || {
+            echo "::error::Tag $GITHUB_REF_NAME past niet bij versie $version in package.json"
+            exit 1
+          }
+
+      - name: Controleer dat de tag op main staat
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "::error::Commit $GITHUB_SHA staat niet op main"
+            exit 1
+          }
+
+      - name: Releasetekst uit de changelog halen
+        run: |
+          awk -v kop="## [${GITHUB_REF_NAME#v}]" 'index($0, kop) == 1 { f = 1; next } /^## |^\[[^]]*\]: / { f = 0 } f' CHANGELOG.md > release-notes.md
+          grep -q '[^[:space:]]' release-notes.md || {
+            echo "::error::CHANGELOG.md heeft geen tekst voor ${GITHUB_REF_NAME#v}"
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
+          retention-days: 1
+
   test:
+    name: Controles (Node ${{ matrix.node-version }})
+    needs: check
     runs-on: ubuntu-latest
     strategy:
       matrix:
         node-version: [20, 22]
-    
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+
+      - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-          cache: 'npm'
-      
-      - name: Install dependencies
-        run: npm ci
-      
-      - name: Typecheck
-        run: npm run typecheck
-      
-      - name: Lint
-        run: npm run lint
-      
-      - name: Build
-        run: npm run build
-      
-      - name: Tests (unit + e2e, met coverage-thresholds)
-        run: npm run test:coverage
-      
-      - name: Package smoke test (gepubliceerd artefact)
-        run: npm run test:package
-      
+          cache: npm
+
+      - run: npm ci
+
+      # Typecheck, lint, build, tests, documentatiecheck en smoke test van het pakket.
+      - run: npm run verify
+
   publish:
+    name: Publiceren op npm
     needs: test
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
-    
+    environment: default
+    permissions:
+      contents: read
+      id-token: write # nodig voor npm provenance
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
         with:
-          token: ${{ secrets.NPM_TOKEN }}
-      
-      - name: Set version
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - run: npm ci
+
+      - run: npm run build
+
+      # De controles zijn al gedraaid, dus prepublishOnly wordt overgeslagen.
+      - name: Publiceren
         run: |
-          VERSION=${{ github.ref_name }}
-          echo "Package version: $VERSION"
-      
-      - name: Update package.json
-        run: |
-          node -e "
-            const pkg = require('./package.json');
-            pkg.version = '$VERSION';
-            pkg.mcpName = '$VERSION' === '0.2.0' ? 'io.github.willemoostra/getapi-mcp' : pkg.mcpName;
-            require('fs').writeFileSync('package.json', JSON.stringify(pkg, null, 2));
-          "
-      
-      - name: Update server.json
-        run: |
-          node -e "
-            const server = {
-              'io.github.willemoostra/getapi-mcp': {
-                name: 'getapi-mcp',
-                version: '$VERSION',
-                command: 'npx',
-                args: ['getapi-mcp']
-              }
-            };
-            require('fs').writeFileSync('server.json', JSON.stringify(server, null, 2));
-          "
-      
-      - name: Commit changes
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json server.json
-          git commit -m "Update for v$VERSION release" || true
-      
-      - name: Push changes
-        run: |
-          git push
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      
-      - name: Publish to npm
-        run: npm publish
+          test -n "$NODE_AUTH_TOKEN" || { echo "::error::Secret NPM_TOKEN ontbreekt"; exit 1; }
+          npm publish --provenance --access public --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      
-      - name: Publish to MCP registry
-        run: npx mcp-publisher publish
-        env:
-          MCP_PUBLISHER_TOKEN: ${{ secrets.MCP_PUBLISHER_TOKEN }}
 
-  release:
+  github-release:
+    name: GitHub-release maken
     needs: publish
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
-    
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-      
-      - name: Create GitHub release
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+
+      # Bestaat de release al (bijvoorbeeld als de tag via een release is gemaakt), dan blijft die staan.
+      - name: Release maken
         run: |
-          node -e "
-            const releaseData = {
-              tag_name: '${{ github.ref_name }}',
-              name: \`GetApi MCP Server \${{ github.ref_name }}\`,
-              body: \`Automated release from tag \${{ github.ref_name }}\`
-            };
-            console.log(JSON.stringify(releaseData));
-          "
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
